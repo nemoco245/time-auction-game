@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>시간경매 게임 v5 호스트 데스크톱 최적화</title>
+  <style>
+    :root {
+      --primary:#4f46e5; --primary-dark:#3730a3; --success:#059669;
+      --warning:#d97706; --danger:#dc2626; --muted:#64748b;
+      --line:#e2e8f0; --panel:#f8fafc;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; padding:18px; min-height:100vh; background:#eef2f7;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      color:#0f172a; display:flex; justify-content:center;
+    }
+    .container {
+      width:100%; max-width:620px; background:#fff; padding:22px;
+      border-radius:18px; box-shadow:0 10px 30px rgba(15,23,42,.10);
+    }
+    body.host-desktop .container { max-width:1180px; }
+    .hidden { display:none !important; }
+    h1,h2,h3 { margin:0 0 14px; text-align:center; }
+    h1 { font-size:28px; }
+    h2 { font-size:24px; }
+    h3 { font-size:18px; }
+    button {
+      width:100%; min-height:48px; margin:0 0 10px; padding:12px 14px;
+      border:0; border-radius:10px; background:var(--primary); color:#fff;
+      font-size:16px; font-weight:800; cursor:pointer;
+    }
+    button:hover:not(:disabled) { filter:brightness(.96); }
+    button:disabled { background:#cbd5e1; color:#64748b; cursor:not-allowed; }
+    input {
+      width:100%; padding:13px; margin-bottom:12px; border:1px solid #cbd5e1;
+      border-radius:10px; font-size:16px;
+    }
+    .secondary { background:#475569; }
+    .success { background:var(--success); }
+    .warning { background:var(--warning); }
+    .danger { background:var(--danger); }
+    .purple { background:#7c3aed; }
+    .status-badge {
+      padding:11px 12px; margin-bottom:14px; border-radius:10px;
+      text-align:center; font-weight:800; background:#e0e7ff; color:#3730a3;
+    }
+    .connection {
+      display:flex; align-items:center; justify-content:center; gap:7px;
+      margin:-4px 0 14px; color:var(--muted); font-size:13px;
+    }
+    .dot { width:9px; height:9px; border-radius:50%; background:#94a3b8; }
+    .dot.online { background:#10b981; }
+    .notice {
+      margin:10px 0 14px; padding:11px 12px; border-radius:10px;
+      background:#fff7ed; color:#9a3412; line-height:1.45; font-size:14px;
+    }
+    .error-box {
+      margin:12px 0; padding:12px; border-radius:10px;
+      background:#fef2f2; color:#991b1b; line-height:1.45; font-size:14px;
+    }
+    .summary-grid {
+      display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;
+    }
+    .summary-card { background:var(--panel); padding:14px; border-radius:12px; }
+    .summary-card.right { text-align:right; }
+    .big-number { display:block; margin-top:5px; font-size:25px; font-weight:900; }
+    .time { color:var(--primary); }
+    .wins { color:var(--success); }
+    .host-dashboard {
+      display:grid; grid-template-columns:minmax(360px, 420px) minmax(0, 1fr);
+      gap:18px; align-items:start; margin-top:12px;
+    }
+    .host-left-panel, .host-right-panel {
+      background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px;
+    }
+    .host-left-panel h3, .host-right-panel h3 { text-align:left; margin-bottom:12px; }
+    .host-actions { display:flex; flex-direction:column; gap:12px; }
+    .host-actions button { margin-bottom:0; width:100%; }
+    .wide { grid-column:1 / -1; }
+    .player-list { margin-top:8px; border-top:1px solid var(--line); }
+    .player-item {
+      display:grid; grid-template-columns:minmax(170px, 1fr) minmax(420px, 1.4fr); gap:14px; align-items:center;
+      padding:14px 6px; border-bottom:1px solid var(--line);
+    }
+    .player-main { min-width:0; }
+    .player-name { font-weight:900; font-size:17px; }
+    .player-meta { margin-top:4px; color:var(--muted); font-size:13px; }
+    .player-stats {
+      display:grid; grid-template-columns:repeat(4, minmax(78px, 1fr)); gap:8px; align-items:stretch;
+    }
+    .stat-chip {
+      background:#fff; border:1px solid var(--line); border-radius:12px; padding:8px 10px; text-align:center;
+    }
+    .stat-label { display:block; color:var(--muted); font-size:12px; font-weight:700; margin-bottom:4px; }
+    .stat-value { display:block; font-size:15px; font-weight:900; }
+    .player-rank { color:#7c3aed; font-size:12px; font-weight:800; margin-top:5px; }
+    .badge {
+      display:inline-block; min-width:72px; padding:5px 8px; border-radius:999px;
+      color:#fff; text-align:center; font-size:12px; font-weight:800;
+    }
+    .badge.ready { background:#0ea5e9; }
+    .badge.submitted { background:var(--success); }
+    .badge.waiting { background:#94a3b8; }
+    .badge.out { background:#475569; }
+    .result-box {
+      margin:12px 0 16px; padding:14px; border-radius:12px;
+      background:#f5f3ff; color:#5b21b6; text-align:center; font-weight:800;
+      line-height:1.55;
+    }
+    .hold-alert {
+      margin:10px 0 14px; padding:13px 14px; border-radius:12px;
+      text-align:center; font-weight:900; line-height:1.45;
+      background:#e2e8f0; color:#475569; border:2px solid transparent;
+    }
+    .hold-alert.preparing { background:#e0f2fe; color:#075985; border-color:#7dd3fc; }
+    .hold-alert.holding { background:#fff7ed; color:#9a3412; border-color:#fdba74; }
+    .hold-alert.done { background:#ecfdf5; color:#065f46; border-color:#6ee7b7; }
+    .hold-alert.none { background:#fef2f2; color:#991b1b; border-color:#fca5a5; }
+    #panel-bidding { margin-top:8px; }
+    #txt-current-bid {
+      margin:8px 0 14px; text-align:center; font-size:46px;
+      font-weight:950; color:var(--warning); font-variant-numeric:tabular-nums;
+    }
+    #bidBtn {
+      height:150px; margin-bottom:10px; background:#f59e0b; font-size:21px;
+      user-select:none; -webkit-user-select:none; touch-action:none;
+      -webkit-tap-highlight-color:transparent;
+    }
+    #bidBtn.holding { background:#ea580c; transform:scale(.995); }
+    #player-msg {
+      min-height:48px; margin-top:12px; text-align:center; color:#475569;
+      font-weight:800; line-height:1.45;
+    }
+    .small { color:var(--muted); font-size:13px; line-height:1.45; }
+    .divider { margin:18px 0; border:0; border-top:1px solid var(--line); }
+    .history-item { padding:9px 2px; border-bottom:1px solid var(--line); font-size:14px; }
+    @media (max-width:900px) {
+      .host-dashboard { grid-template-columns:1fr; }
+      .player-item { grid-template-columns:1fr; }
+      .player-stats { grid-template-columns:repeat(2, minmax(100px, 1fr)); }
+    }
+    @media (max-width:520px) {
+      body { padding:8px; }
+      .container { padding:17px; border-radius:14px; }
+      .wide { grid-column:auto; }
+      #bidBtn { height:140px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="global-error" class="error-box hidden"></div>
+
+  <section id="view-init">
+    <h1>⏱️ 시간경매</h1>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-text">서버 연결 확인 중</span></div>
+    <div id="file-warning" class="notice hidden">
+      현재 파일을 직접 열었습니다. 외부 기기에서 사용하려면 이 HTML을 Firebase Hosting·GitHub Pages 등 HTTPS 환경에 올려야 합니다.
+    </div>
+    <button id="btn-choose-host">진행자 화면 열기</button>
+    <hr class="divider">
+    <input type="text" id="input-name" maxlength="20" placeholder="닉네임 입력">
+    <input type="text" id="input-code" maxlength="12" placeholder="기존 접속 코드가 있을 때만 입력">
+    <button id="btn-choose-player" class="success">플레이어로 참여하기</button>
+    <p class="small">새 참가자는 닉네임만 입력하면 개인 접속 코드가 자동 발급됩니다.</p>
+  </section>
+
+  <section id="view-host" class="hidden">
+    <h2>진행자 패널</h2>
+    <div class="connection"><span id="host-connection-dot" class="dot"></span><span id="host-connection-text">서버 연결 확인 중</span></div>
+    <div id="host-room-status" class="status-badge">대기 중</div>
+    <h3 id="host-round-title">라운드 1 / 19</h3>
+    <div class="host-dashboard">
+      <div class="host-left-panel">
+        <div id="host-result" class="result-box hidden"></div>
+        <div class="host-actions">
+          <button id="btn-host-start-countdown">5초 카운트다운 시작</button>
+          <button id="btn-host-reveal" class="purple hidden">결과 공개 및 정산</button>
+          <button id="btn-host-next" class="hidden">다음 라운드 준비</button>
+          <button id="btn-host-reset-round" class="warning">현재 라운드만 다시 준비</button>
+          <button id="btn-host-reset" class="danger">게임 완전히 새로 시작</button>
+        </div>
+        <h3 style="margin-top:18px;">라운드 기록</h3>
+        <div id="host-history" class="small">아직 기록이 없습니다.</div>
+      </div>
+      <div class="host-right-panel">
+        <h3>참여자 현황 (<span id="host-player-count">0</span>명)</h3>
+        <div id="host-hold-alert" class="hold-alert hidden"></div>
+        <div id="host-submit-summary" class="small" style="text-align:center;"></div>
+        <div id="host-player-list" class="player-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-player" class="hidden">
+    <h2 id="player-hello">플레이어</h2>
+    <div class="connection"><span id="player-connection-dot" class="dot"></span><span id="player-connection-text">서버 연결 확인 중</span></div>
+    <div id="player-room-status" class="status-badge">대기 중</div>
+
+    <div class="summary-grid">
+      <div class="summary-card">⏱️ 내 남은 시간<strong id="txt-time-left" class="big-number time">600.0초</strong></div>
+      <div class="summary-card right">🏆 승리 표식<strong id="txt-wins" class="big-number wins">0개</strong></div>
+    </div>
+
+    <div id="player-result" class="result-box hidden"></div>
+
+    <div id="panel-bidding" class="hidden">
+      <h3 id="bid-panel-title">입찰 준비</h3>
+      <div id="txt-current-bid">0.0초</div>
+      <button id="bidBtn">버튼을 누르고 유지하세요</button>
+    </div>
+
+    <div id="player-msg">진행자가 게임을 시작하기를 기다리고 있습니다.</div>
+    <button id="btn-leave-player" class="secondary" style="margin-top:18px;">다른 이름으로 참여</button>
+  </section>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+<script>
+(async function () {
+  "use strict";
+
+  // 카카오톡 인앱 브라우저와 로컬 HTML 실행 호환을 위해
+  // ES module 대신 Firebase compat CDN을 사용한다.
+  function ref(database, path) { return database.ref(path); }
+  function set(reference, value) { return reference.set(value); }
+  function update(reference, value) { return reference.update(value); }
+  function get(reference) {
+    return typeof reference.get === "function" ? reference.get() : reference.once("value");
+  }
+  function onValue(reference, callback, errorCallback, options) {
+    if (options && options.onlyOnce) {
+      reference.once("value").then(callback).catch(errorCallback || function () {});
+      return;
+    }
+    reference.on("value", callback, errorCallback);
+  }
+  function runTransaction(reference, updateFunction, options) {
+    var applyLocally = !(options && options.applyLocally === false);
+    return reference.transaction(updateFunction, undefined, applyLocally);
+  }
+
+  // ─────────────────────────────────────────────
+  // 기본 설정
+  // ─────────────────────────────────────────────
+  const TOTAL_ROUNDS = 19;
+  const INITIAL_TIME_TENTHS = 6000; // 600.0초 = 10분
+  const COUNTDOWN_MS = 5000;
+
+  // WINNER_ONLY: 낙찰자만 낙찰 시간을 지불
+  // ALL_SUBMITTED: 입찰을 제출한 모든 사람이 자신의 입찰 시간을 지불
+  const PAYMENT_MODE = "WINNER_ONLY";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCyaWMTb6lFgtvR4D-TVLxJpGzOVm4N_R8",
+    authDomain: "time-auction-893e2.firebaseapp.com",
+    databaseURL: "https://time-auction-893e2-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "time-auction-893e2",
+    storageBucket: "time-auction-893e2.firebasestorage.app",
+    messagingSenderId: "1029482029543",
+    appId: "1:1029482029543:web:5def14f806b46017db9d42",
+    measurementId: "G-5HPCFPZ7XY"
+  };
+
+  if (!window.firebase || !firebase.initializeApp) {
+    throw new Error("Firebase SDK를 불러오지 못했습니다. 카카오톡에서 파일을 직접 연 경우 HTTPS 웹주소로 실행하세요.");
+  }
+  const app = firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const $ = (id) => document.getElementById(id);
+  const views = { init: $("view-init"), host: $("view-host"), player: $("view-player") };
+
+  const urlParams = new URLSearchParams(location.search);
+  const urlCode = normalizeCode(urlParams.get("code") || "");
+
+  let myCode = urlCode || normalizeCode(localStorage.getItem("auction_user_code") || "") || null;
+  let currentRoom = null;
+  let allPlayers = {};
+  let historyState = {};
+  let myData = null;
+  let serverOffsetMs = 0;
+  let isConnected = false;
+  let currentView = "init";
+
+  let pointerHeld = false;
+  let activePointerId = null;
+  let bidUiTimer = null;
+  let localEligibleRound = 0;
+  let submissionInProgress = false;
+  let lastRenderedRound = 0;
+  let hostListenersStarted = false;
+  let playerListenersStarted = false;
+
+  function normalizeCode(value) {
+    return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 12);
+  }
+
+  function num(value, fallback = 0) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function normalizePlayer(p = {}) {
+    const oldTime = Math.round(num(p.timeLeft, 600) * 10);
+    const oldBid = Math.round(num(p.currentBid, 0) * 10);
+    return {
+      ...p,
+      name: String(p.name || "참여자"),
+      timeLeftTenths: Math.max(0, Math.round(num(p.timeLeftTenths, oldTime))),
+      currentBidTenths: Math.max(0, Math.round(num(p.currentBidTenths, oldBid))),
+      wins: Math.max(0, Math.round(num(p.wins, 0))),
+      readyRound: Math.round(num(p.readyRound, 0)),
+      startedRound: Math.round(num(p.startedRound, 0)),
+      submittedRound: Math.round(num(p.submittedRound, 0))
+    };
+  }
+
+  function serverNow() {
+    return Date.now() + serverOffsetMs;
+  }
+
+  function secondsText(tenths) {
+    return `${(Math.max(0, num(tenths)) / 10).toFixed(1)}초`;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function switchView(name) {
+    currentView = name;
+    Object.values(views).forEach((view) => view.classList.add("hidden"));
+    views[name].classList.remove("hidden");
+    document.body.classList.toggle("host-desktop", name === "host");
+  }
+
+  function showError(message, error = null) {
+    const detail = error?.message ? ` (${error.message})` : "";
+    $("global-error").textContent = `${message}${detail}`;
+    $("global-error").classList.remove("hidden");
+    console.error(message, error || "");
+  }
+
+  function clearError() {
+    $("global-error").classList.add("hidden");
+    $("global-error").textContent = "";
+  }
+
+  function setConnectionUi(connected) {
+    const text = connected ? "서버 연결됨" : "서버 연결 끊김";
+    ["connection", "host-connection", "player-connection"].forEach((prefix) => {
+      const dot = $(`${prefix}-dot`);
+      const label = $(`${prefix}-text`);
+      if (dot) dot.classList.toggle("online", connected);
+      if (label) label.textContent = text;
+    });
+  }
+
+  async function ensureRoom() {
+    try {
+      await runTransaction(ref(db, "room"), (room) => {
+        if (room) return room;
+        return {
+          status: "WAITING",
+          currentRound: 1,
+          totalRounds: TOTAL_ROUNDS,
+          countdown: 0,
+          biddingStartAt: 0,
+          playerCount: 0,
+          updatedAt: serverNow()
+        };
+      }, { applyLocally: false });
+    } catch (error) {
+      showError("게임 방을 불러오지 못했습니다. Firebase Realtime Database 규칙을 확인하세요.", error);
+    }
+  }
+
+  // 서버 시각 보정과 연결 상태
+  onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
+    serverOffsetMs = num(snap.val(), 0);
+  });
+  onValue(ref(db, ".info/connected"), (snap) => {
+    isConnected = snap.val() === true;
+    setConnectionUi(isConnected);
+  });
+
+  const isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent || "");
+  if (location.protocol === "file:") {
+    $("file-warning").classList.remove("hidden");
+    $("file-warning").innerHTML = isKakaoInApp
+      ? "카카오톡에서 HTML 첨부파일을 직접 열었습니다. 이 방식은 기기에 따라 Firebase 연결이 차단될 수 있습니다. 안정적으로 사용하려면 이 파일을 Firebase Hosting·GitHub Pages 등에 올린 뒤 <strong>https://로 시작하는 웹주소</strong>를 카톡으로 보내세요."
+      : "현재 HTML 파일을 직접 열었습니다. 외부 기기에서 안정적으로 사용하려면 Firebase Hosting·GitHub Pages 등 HTTPS 환경에 올려주세요.";
+  } else if (isKakaoInApp) {
+    $("connection-text").textContent = "카카오톡 브라우저 · 서버 연결 확인 중";
+  }
+
+  await ensureRoom();
+
+  // 기존 개인 코드 자동 접속
+  if (myCode) {
+    $("input-code").value = myCode;
+    try {
+      const snap = await get(ref(db, `players/${myCode}`));
+      if (snap.exists()) {
+        localStorage.setItem("auction_user_code", myCode);
+        switchView("player");
+        setupPlayerListeners();
+      } else {
+        localStorage.removeItem("auction_user_code");
+        if (urlCode) {
+          $("input-code").value = urlCode;
+          $("input-name").focus();
+        }
+      }
+    } catch (error) {
+      showError("참가자 정보를 확인하지 못했습니다.", error);
+    }
+  }
+
+  $("btn-choose-host").addEventListener("click", () => {
+    clearError();
+    switchView("host");
+    setupHostListeners();
+  });
+
+  $("btn-choose-player").addEventListener("click", async () => {
+    clearError();
+    const name = $("input-name").value.trim().slice(0, 20);
+    const enteredCode = normalizeCode($("input-code").value);
+
+    if (!name && !enteredCode) {
+      alert("닉네임을 입력해주세요.");
+      return;
+    }
+
+    try {
+      if (enteredCode) {
+        const existing = await get(ref(db, `players/${enteredCode}`));
+        if (existing.exists()) {
+          myCode = enteredCode;
+          localStorage.setItem("auction_user_code", myCode);
+          switchView("player");
+          setupPlayerListeners();
+          return;
+        }
+        if (!name) {
+          alert("등록되지 않은 코드입니다. 새로 등록하려면 닉네임도 입력해주세요.");
+          return;
+        }
+        await createPlayer(enteredCode, name);
+        return;
+      }
+
+      if (!name) {
+        alert("닉네임을 입력해주세요.");
+        return;
+      }
+
+      const generated = await createUniquePlayer(name);
+      if (!generated) throw new Error("개인 접속 코드 생성 실패");
+    } catch (error) {
+      showError("플레이어 참여에 실패했습니다. Firebase 권한 또는 인터넷 연결을 확인하세요.", error);
+    }
+  });
+
+  async function createUniquePlayer(name) {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const code = `P${Math.floor(100000 + Math.random() * 900000)}`;
+      const created = await createPlayer(code, name, false);
+      if (created) return code;
+    }
+    return null;
+  }
+
+  async function createPlayer(code, name, showCollisionAlert = true) {
+    const playerRef = ref(db, `players/${code}`);
+    const result = await runTransaction(playerRef, (current) => {
+      if (current) return;
+      return {
+        name,
+        timeLeftTenths: INITIAL_TIME_TENTHS,
+        currentBidTenths: 0,
+        readyRound: 0,
+        startedRound: 0,
+        submittedRound: 0,
+        wins: 0,
+        createdAt: serverNow(),
+        lastSeen: serverNow()
+      };
+    }, { applyLocally: false });
+
+    if (!result.committed) {
+      if (showCollisionAlert) alert("이미 사용 중인 접속 코드입니다.");
+      return false;
+    }
+
+    myCode = code;
+    localStorage.setItem("auction_user_code", code);
+    switchView("player");
+    setupPlayerListeners();
+    return true;
+  }
+
+  // ─────────────────────────────────────────────
+  // 진행자
+  // ─────────────────────────────────────────────
+  function setupHostListeners() {
+    if (hostListenersStarted) {
+      renderHost();
+      return;
+    }
+    hostListenersStarted = true;
+
+    onValue(ref(db, "room"), (snap) => {
+      currentRoom = snap.val();
+      renderHost();
+      maybeAdvanceCountdown();
+    }, (error) => showError("방 상태를 읽지 못했습니다.", error));
+
+    onValue(ref(db, "players"), (snap) => {
+      allPlayers = snap.val() || {};
+      renderHost();
+    }, (error) => showError("참가자 목록을 읽지 못했습니다.", error));
+
+    onValue(ref(db, "history"), (snap) => {
+      historyState = snap.val() || {};
+      renderHistory();
+    }, (error) => showError("라운드 기록을 읽지 못했습니다.", error));
+  }
+
+  function roomStatusText(room) {
+    if (!room) return "방 상태 불러오는 중";
+    const round = num(room.currentRound, 1);
+    switch (room.status) {
+      case "WAITING": return `라운드 ${round} 준비 중`;
+      case "COUNTDOWN": return `라운드 ${round} 카운트다운`;
+      case "BIDDING": return `라운드 ${round} 경매 진행 중`;
+      case "SETTLING": return `라운드 ${round} 결과 정산 중`;
+      case "RESULT": return `라운드 ${round} 결과 발표`;
+      case "END": return "게임 종료";
+      default: return `상태: ${room.status || "알 수 없음"}`;
+    }
+  }
+
+  function renderHost() {
+    const room = currentRoom;
+    if (!room) return;
+
+    const round = Math.max(1, Math.round(num(room.currentRound, 1)));
+    const status = room.status || "WAITING";
+    const players = Object.entries(allPlayers).map(([code, raw]) => [code, normalizePlayer(raw)]);
+    const activePlayers = players.filter(([, p]) => p.timeLeftTenths > 0);
+    const readyCount = activePlayers.filter(([, p]) => p.readyRound === round).length;
+    const holdingCount = activePlayers.filter(([, p]) => p.readyRound === round && p.submittedRound !== round).length;
+    const submittedCount = activePlayers.filter(([, p]) => p.submittedRound === round && p.currentBidTenths > 0).length;
+    const participatingCount = activePlayers.filter(([, p]) =>
+      p.readyRound === round || p.startedRound === round || p.submittedRound === round
+    ).length;
+
+    $("host-room-status").textContent = roomStatusText(room);
+    $("host-round-title").textContent = `라운드 ${round} / ${TOTAL_ROUNDS}`;
+    $("host-player-count").textContent = players.length;
+
+    $("btn-host-start-countdown").classList.toggle("hidden", status !== "WAITING");
+    $("btn-host-start-countdown").disabled = !isConnected || activePlayers.length === 0;
+    $("btn-host-reveal").classList.toggle("hidden", status !== "BIDDING");
+    // 누르고 있는 팀이 모두 손을 뗀 뒤에만 결과를 공개한다.
+    // 제출자가 0명이어도 낙찰자 없음으로 정산할 수 있어 다음 라운드 진행이 막히지 않는다.
+    $("btn-host-reveal").disabled = !isConnected || holdingCount > 0;
+    $("btn-host-next").classList.toggle("hidden", status !== "RESULT");
+    $("btn-host-next").disabled = !isConnected;
+    $("btn-host-reset-round").disabled = !isConnected || status === "SETTLING" || status === "END";
+
+    if (status === "COUNTDOWN") {
+      const remain = Math.max(0, Math.ceil((num(room.biddingStartAt) - serverNow()) / 1000));
+      $("host-room-status").textContent = `⏳ ${remain}초 후 경매 시작`;
+    }
+
+    const holdAlert = $("host-hold-alert");
+    holdAlert.className = "hold-alert hidden";
+
+    if (status === "COUNTDOWN") {
+      holdAlert.className = `hold-alert ${readyCount > 0 ? "preparing" : "none"}`;
+      holdAlert.textContent = readyCount > 0
+        ? `현재 ${readyCount}팀이 버튼을 누르고 준비 중입니다.`
+        : "현재 버튼을 누르고 준비 중인 팀이 없습니다.";
+      $("host-submit-summary").textContent = `버튼 준비 ${readyCount}팀 / 참여 가능 ${activePlayers.length}팀`;
+    } else if (status === "BIDDING") {
+      if (holdingCount > 0) {
+        holdAlert.className = "hold-alert holding";
+        holdAlert.textContent = `현재 ${holdingCount}팀이 아직 버튼을 누르고 있습니다.`;
+      } else if (submittedCount > 0) {
+        holdAlert.className = "hold-alert done";
+        holdAlert.textContent = "✅ 모든 팀이 손을 뗐습니다. 결과 공개가 가능합니다.";
+      } else {
+        holdAlert.className = "hold-alert none";
+        holdAlert.textContent = "⚠️ 현재 버튼을 누르고 있는 팀이 없습니다. 결과 공개 시 낙찰자 없음으로 처리됩니다.";
+      }
+      $("host-submit-summary").textContent = `참여 ${participatingCount}팀 · 제출 ${submittedCount}팀 · 누르는 중 ${holdingCount}팀`;
+    } else {
+      $("host-submit-summary").textContent = `남은 시간이 있는 참가자 ${activePlayers.length}명`;
+    }
+
+    renderHostResult(room, players);
+    renderPlayerList(players, round, status);
+  }
+
+  function renderHostResult(room, players) {
+    const box = $("host-result");
+    if (room.status !== "RESULT" && room.status !== "END") {
+      box.classList.add("hidden");
+      box.textContent = "";
+      return;
+    }
+
+    const result = room.result || {};
+    const winnerCodes = Array.isArray(result.winners) ? result.winners : Object.values(result.winners || {});
+    const namesByCode = Object.fromEntries(players.map(([code, p]) => [code, p.name]));
+    const names = winnerCodes.map((code) => namesByCode[code] || code);
+
+    box.classList.remove("hidden");
+    if (names.length === 0) {
+      box.textContent = `라운드 ${room.currentRound}: 유효한 입찰이 없어 낙찰자가 없습니다.`;
+    } else {
+      box.innerHTML = `🏆 <strong>${escapeHtml(names.join(", "))}</strong><br>낙찰 시간 ${secondsText(result.minBidTenths)}`;
+    }
+  }
+
+  function renderPlayerList(players, round, status) {
+    const list = $("host-player-list");
+    list.innerHTML = "";
+
+    if (players.length === 0) {
+      list.innerHTML = '<div class="small" style="padding:14px;text-align:center;">아직 참가자가 없습니다.</div>';
+      return;
+    }
+
+    const sortedPlayers = players
+      .slice()
+      .sort((a, b) => (b[1].wins - a[1].wins) || (b[1].timeLeftTenths - a[1].timeLeftTenths) || a[1].name.localeCompare(b[1].name, "ko"));
+
+    sortedPlayers.forEach(([code, p], index) => {
+      let badgeClass = "waiting";
+      let badgeText = "대기";
+      if (p.timeLeftTenths <= 0) {
+        badgeClass = "out"; badgeText = "시간 소진";
+      } else if (p.submittedRound === round && p.currentBidTenths > 0) {
+        badgeClass = "submitted"; badgeText = "제출완료";
+      } else if (p.readyRound === round) {
+        badgeClass = "ready"; badgeText = status === "COUNTDOWN" ? "버튼 준비" : "누르는 중";
+      } else if (status === "BIDDING") {
+        badgeClass = "waiting"; badgeText = "미참여";
+      }
+
+      const currentBidText = p.submittedRound === round
+        ? secondsText(p.currentBidTenths)
+        : (p.readyRound === round ? "진행 중" : "-");
+
+      const item = document.createElement("div");
+      item.className = "player-item";
+      item.innerHTML = `
+        <div class="player-main">
+          <div class="player-name">${index + 1}위 · ${escapeHtml(p.name)}</div>
+          <div class="player-meta">코드 ${escapeHtml(code)}</div>
+          <div class="player-rank">현재 순위 기준: 승리 표식 → 남은 시간</div>
+        </div>
+        <div class="player-stats">
+          <div class="stat-chip"><span class="stat-label">상태</span><span class="stat-value"><span class="badge ${badgeClass}">${badgeText}</span></span></div>
+          <div class="stat-chip"><span class="stat-label">남은 시간</span><span class="stat-value">${secondsText(p.timeLeftTenths)}</span></div>
+          <div class="stat-chip"><span class="stat-label">점수</span><span class="stat-value">${p.wins}개</span></div>
+          <div class="stat-chip"><span class="stat-label">이번 기록</span><span class="stat-value">${currentBidText}</span></div>
+        </div>
+      `;
+      list.appendChild(item);
+    });
+  }
+
+  function renderHistory() {
+    const target = $("host-history");
+    const rounds = Object.entries(historyState || {})
+      .map(([key, value]) => [Number(key.replace(/\D/g, "")), value])
+      .filter(([round]) => Number.isFinite(round))
+      .sort((a, b) => b[0] - a[0]);
+
+    if (rounds.length === 0) {
+      target.textContent = "아직 기록이 없습니다.";
+      return;
+    }
+
+    target.innerHTML = rounds.map(([round, h]) => {
+      const names = Array.isArray(h.winnerNames) ? h.winnerNames : Object.values(h.winnerNames || {});
+      const result = names.length ? `${escapeHtml(names.join(", "))} · ${secondsText(h.minBidTenths)}` : "낙찰자 없음";
+      return `<div class="history-item"><strong>${round}라운드</strong> — ${result}</div>`;
+    }).join("");
+  }
+
+  $("btn-host-start-countdown").addEventListener("click", async () => {
+    if (!currentRoom || currentRoom.status !== "WAITING") return;
+    const playerEntries = Object.entries(allPlayers).map(([code, raw]) => [code, normalizePlayer(raw)]);
+    if (!playerEntries.some(([, p]) => p.timeLeftTenths > 0)) {
+      alert("참여 가능한 플레이어가 없습니다.");
+      return;
+    }
+
+    const round = Math.round(num(currentRoom.currentRound, 1));
+    const biddingStartAt = serverNow() + COUNTDOWN_MS;
+    const updates = {
+      "room/status": "COUNTDOWN",
+      "room/countdown": 5,
+      "room/biddingStartAt": biddingStartAt,
+      "room/result": null,
+      "room/updatedAt": serverNow()
+    };
+
+    playerEntries.forEach(([code]) => {
+      updates[`players/${code}/currentBidTenths`] = 0;
+      updates[`players/${code}/readyRound`] = 0;
+      updates[`players/${code}/startedRound`] = 0;
+      updates[`players/${code}/submittedRound`] = 0;
+    });
+
+    try {
+      await update(ref(db), updates);
+      lastRenderedRound = round;
+    } catch (error) {
+      showError("카운트다운을 시작하지 못했습니다.", error);
+    }
+  });
+
+  async function maybeAdvanceCountdown() {
+    if (!currentRoom || currentRoom.status !== "COUNTDOWN") return;
+    if (serverNow() < num(currentRoom.biddingStartAt)) return;
+
+    try {
+      await runTransaction(ref(db, "room"), (room) => {
+        if (!room || room.status !== "COUNTDOWN") return;
+        if (serverNow() < num(room.biddingStartAt)) return;
+        room.status = "BIDDING";
+        room.countdown = 0;
+        room.updatedAt = serverNow();
+        return room;
+      }, { applyLocally: false });
+    } catch (error) {
+      showError("경매 시작 상태로 전환하지 못했습니다.", error);
+    }
+  }
+
+  $("btn-host-reveal").addEventListener("click", async () => {
+    await settleCurrentRound();
+  });
+
+  async function settleCurrentRound() {
+    if (!currentRoom || currentRoom.status !== "BIDDING") return;
+    const round = Math.round(num(currentRoom.currentRound, 1));
+    const token = `${round}_${serverNow()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    try {
+      const lock = await runTransaction(ref(db, "room"), (room) => {
+        if (!room || room.status !== "BIDDING" || Number(room.currentRound) !== round) return;
+        room.status = "SETTLING";
+        room.settlementToken = token;
+        room.updatedAt = serverNow();
+        return room;
+      }, { applyLocally: false });
+
+      if (!lock.committed) return;
+
+      const playerSnap = await get(ref(db, "players"));
+      const rawPlayers = playerSnap.val() || {};
+      const players = Object.fromEntries(Object.entries(rawPlayers).map(([code, p]) => [code, normalizePlayer(p)]));
+
+      const validBids = Object.entries(players)
+        .filter(([, p]) => p.submittedRound === round && p.currentBidTenths > 0 && p.currentBidTenths <= p.timeLeftTenths)
+        .map(([code, p]) => ({ code, bid: p.currentBidTenths, name: p.name }));
+
+      const minBidTenths = validBids.length ? Math.min(...validBids.map((b) => b.bid)) : 0;
+      const winners = validBids.filter((b) => b.bid === minBidTenths).map((b) => b.code);
+      const winnerNames = winners.map((code) => players[code]?.name || code);
+      const updates = {};
+
+      Object.entries(players).forEach(([code, p]) => {
+        const shouldPay = PAYMENT_MODE === "ALL_SUBMITTED"
+          ? p.submittedRound === round && p.currentBidTenths > 0
+          : winners.includes(code);
+
+        if (shouldPay) {
+          updates[`players/${code}/timeLeftTenths`] = Math.max(0, p.timeLeftTenths - p.currentBidTenths);
+        }
+        if (winners.includes(code)) {
+          updates[`players/${code}/wins`] = p.wins + 1;
+        }
+      });
+
+      updates[`history/round_${round}`] = {
+        round,
+        winners,
+        winnerNames,
+        minBidTenths,
+        submittedCount: validBids.length,
+        paymentMode: PAYMENT_MODE,
+        settledAt: serverNow()
+      };
+      updates["room/status"] = round >= TOTAL_ROUNDS ? "END" : "RESULT";
+      updates["room/result"] = { winners, winnerNames, minBidTenths };
+      updates["room/settledRound"] = round;
+      updates["room/settlementToken"] = null;
+      updates["room/updatedAt"] = serverNow();
+
+      await update(ref(db), updates);
+    } catch (error) {
+      showError("결과 정산에 실패했습니다. 같은 라운드가 중복 정산되지 않도록 상태를 복구합니다.", error);
+      try {
+        await runTransaction(ref(db, "room"), (room) => {
+          if (room?.status === "SETTLING" && room?.settlementToken === token) {
+            room.status = "BIDDING";
+            room.settlementToken = null;
+            room.updatedAt = serverNow();
+            return room;
+          }
+          return;
+        }, { applyLocally: false });
+      } catch (restoreError) {
+        console.error("상태 복구 실패", restoreError);
+      }
+    }
+  }
+
+  $("btn-host-next").addEventListener("click", async () => {
+    if (!currentRoom || currentRoom.status !== "RESULT") return;
+    try {
+      await runTransaction(ref(db, "room"), (room) => {
+        if (!room || room.status !== "RESULT") return;
+        const nextRound = Number(room.currentRound || 1) + 1;
+        if (nextRound > TOTAL_ROUNDS) {
+          room.status = "END";
+        } else {
+          room.currentRound = nextRound;
+          room.status = "WAITING";
+          room.countdown = 0;
+          room.biddingStartAt = 0;
+          room.result = null;
+        }
+        room.updatedAt = serverNow();
+        return room;
+      }, { applyLocally: false });
+    } catch (error) {
+      showError("다음 라운드로 이동하지 못했습니다.", error);
+    }
+  });
+
+  $("btn-host-reset-round").addEventListener("click", async () => {
+    if (!currentRoom || currentRoom.status === "SETTLING") return;
+    if (!confirm(`${currentRoom.currentRound}라운드의 현재 입찰만 취소하고 다시 준비할까요?\n이미 완료된 이전 라운드 기록은 유지됩니다.`)) return;
+
+    const round = Math.round(num(currentRoom.currentRound, 1));
+    const updates = {
+      "room/status": "WAITING",
+      "room/countdown": 0,
+      "room/biddingStartAt": 0,
+      "room/result": null,
+      "room/settlementToken": null,
+      "room/updatedAt": serverNow()
+    };
+    Object.keys(allPlayers).forEach((code) => {
+      updates[`players/${code}/currentBidTenths`] = 0;
+      updates[`players/${code}/readyRound`] = 0;
+      updates[`players/${code}/startedRound`] = 0;
+      updates[`players/${code}/submittedRound`] = 0;
+    });
+
+    try {
+      await update(ref(db), updates);
+      localEligibleRound = 0;
+      stopBidUiTimer();
+    } catch (error) {
+      showError("현재 라운드를 초기화하지 못했습니다.", error);
+    }
+  });
+
+  $("btn-host-reset").addEventListener("click", async () => {
+    if (!confirm("모든 참가자, 승리 수, 남은 시간, 라운드 기록을 삭제하고 새 게임을 시작할까요?")) return;
+    try {
+      await update(ref(db), {
+        room: {
+          status: "WAITING",
+          currentRound: 1,
+          totalRounds: TOTAL_ROUNDS,
+          countdown: 0,
+          biddingStartAt: 0,
+          playerCount: 0,
+          updatedAt: serverNow()
+        },
+        players: null,
+        history: null
+      });
+      localStorage.removeItem("auction_user_code");
+    } catch (error) {
+      showError("게임을 초기화하지 못했습니다.", error);
+    }
+  });
+
+  // ─────────────────────────────────────────────
+  // 플레이어
+  // ─────────────────────────────────────────────
+  function setupPlayerListeners() {
+    if (playerListenersStarted) {
+      renderPlayer();
+      return;
+    }
+    playerListenersStarted = true;
+
+    onValue(ref(db, `players/${myCode}`), (snap) => {
+      if (!snap.exists()) {
+        myData = null;
+        stopBidUiTimer();
+        pointerHeld = false;
+        $("player-room-status").textContent = "참가자 정보가 초기화되었습니다.";
+        $("panel-bidding").classList.add("hidden");
+        $("player-msg").textContent = "진행자가 새 게임을 시작했습니다. 아래 버튼을 눌러 다시 참여해주세요.";
+        return;
+      }
+      myData = normalizePlayer(snap.val());
+      renderPlayer();
+    }, (error) => showError("내 참가자 정보를 읽지 못했습니다.", error));
+
+    onValue(ref(db, "room"), (snap) => {
+      currentRoom = snap.val();
+      renderPlayer();
+      maybeAdvanceCountdown();
+    }, (error) => showError("방 상태를 읽지 못했습니다.", error));
+  }
+
+  function renderPlayer() {
+    if (!myData || !currentRoom) return;
+
+    const room = currentRoom;
+    const round = Math.round(num(room.currentRound, 1));
+    const status = room.status || "WAITING";
+
+    $("player-hello").textContent = `${myData.name} (${myCode})`;
+    $("txt-time-left").textContent = secondsText(myData.timeLeftTenths);
+    $("txt-wins").textContent = `${myData.wins}개`;
+    $("player-room-status").textContent = roomStatusText(room);
+
+    if (round !== lastRenderedRound) {
+      localEligibleRound = 0;
+      submissionInProgress = false;
+      if (!pointerHeld) stopBidUiTimer();
+      lastRenderedRound = round;
+    }
+
+    const resultBox = $("player-result");
+    resultBox.classList.add("hidden");
+
+    if (myData.timeLeftTenths <= 0 && !["RESULT", "END"].includes(status)) {
+      $("panel-bidding").classList.add("hidden");
+      $("player-msg").textContent = "남은 시간을 모두 사용하여 더 이상 입찰할 수 없습니다.";
+      return;
+    }
+
+    if (status === "WAITING") {
+      stopBidUiTimer();
+      pointerHeld = false;
+      $("bidBtn").classList.remove("holding");
+      $("panel-bidding").classList.add("hidden");
+      $("txt-current-bid").textContent = "0.0초";
+      $("player-msg").textContent = `라운드 ${round} 시작을 기다리고 있습니다.`;
+    } else if (status === "COUNTDOWN") {
+      const remainMs = Math.max(0, num(room.biddingStartAt) - serverNow());
+      const remainSec = Math.max(0, Math.ceil(remainMs / 1000));
+      $("player-room-status").textContent = `⏳ ${remainSec}초 후 경매 시작`;
+      $("panel-bidding").classList.remove("hidden");
+      $("bid-panel-title").textContent = "입찰 준비";
+      $("txt-current-bid").textContent = "0.0초";
+
+      if (pointerHeld) {
+        $("bidBtn").textContent = "계속 누르고 계세요";
+        $("bidBtn").classList.add("holding");
+        $("player-msg").textContent = "0초가 될 때까지 손을 떼지 마세요. 경매 시작 후 원하는 순간에 손을 떼면 제출됩니다.";
+      } else {
+        $("bidBtn").textContent = "지금 누르고 유지하세요";
+        $("bidBtn").classList.remove("holding");
+        $("player-msg").textContent = "카운트다운이 끝나기 전에 버튼을 누르고 유지하세요.";
+      }
+      startBidUiTimer();
+    } else if (status === "BIDDING") {
+      const submitted = myData.submittedRound === round && myData.currentBidTenths > 0;
+      if (submitted || submissionInProgress) {
+        stopBidUiTimer();
+        $("panel-bidding").classList.add("hidden");
+        $("player-msg").textContent = submissionInProgress
+          ? "입찰을 서버에 제출하는 중입니다."
+          : `입찰 완료: ${secondsText(myData.currentBidTenths)} · 결과를 기다리세요.`;
+      } else if (localEligibleRound === round || (pointerHeld && myData.readyRound === round)) {
+        localEligibleRound = round;
+        $("panel-bidding").classList.remove("hidden");
+        $("bid-panel-title").textContent = "경매 진행 중";
+        $("bidBtn").textContent = "원하는 순간에 손을 떼세요";
+        $("bidBtn").classList.add("holding");
+        $("player-msg").textContent = "손을 떼는 순간의 시간이 입찰값으로 제출됩니다.";
+        startBidUiTimer();
+      } else {
+        stopBidUiTimer();
+        $("panel-bidding").classList.add("hidden");
+        $("player-msg").textContent = "카운트다운 종료 시 버튼을 누르고 있지 않아 이번 라운드는 포기 처리됩니다.";
+      }
+    } else if (status === "SETTLING") {
+      stopBidUiTimer();
+      $("panel-bidding").classList.add("hidden");
+      $("player-msg").textContent = "결과를 정산하고 있습니다.";
+    } else if (status === "RESULT" || status === "END") {
+      stopBidUiTimer();
+      $("panel-bidding").classList.add("hidden");
+      const result = room.result || {};
+      const winnerCodes = Array.isArray(result.winners) ? result.winners : Object.values(result.winners || {});
+      resultBox.classList.remove("hidden");
+      if (winnerCodes.includes(myCode)) {
+        resultBox.innerHTML = `🎉 이번 라운드 낙찰!<br>낙찰 시간 ${secondsText(result.minBidTenths)}`;
+      } else if (winnerCodes.length === 0) {
+        resultBox.textContent = "이번 라운드는 유효한 입찰이 없어 낙찰자가 없습니다.";
+      } else {
+        const names = Array.isArray(result.winnerNames) ? result.winnerNames : Object.values(result.winnerNames || {});
+        resultBox.innerHTML = `낙찰자: <strong>${escapeHtml(names.join(", "))}</strong><br>낙찰 시간 ${secondsText(result.minBidTenths)}`;
+      }
+      $("player-msg").textContent = status === "END" ? "19개 라운드가 모두 끝났습니다." : "진행자가 다음 라운드를 준비할 때까지 기다리세요.";
+    }
+  }
+
+  function startBidUiTimer() {
+    if (bidUiTimer) return;
+    bidUiTimer = setInterval(() => {
+      if (!currentRoom || !myData) return;
+      const room = currentRoom;
+      const round = Math.round(num(room.currentRound, 1));
+
+      if (room.status === "COUNTDOWN") {
+        const remain = num(room.biddingStartAt) - serverNow();
+        if (remain <= 0) {
+          if (pointerHeld && myData.readyRound === round) {
+            localEligibleRound = round;
+            update(ref(db, `players/${myCode}`), {
+              startedRound: round,
+              lastSeen: serverNow()
+            }).catch((error) => showError("입찰 시작 상태를 저장하지 못했습니다.", error));
+          }
+          maybeAdvanceCountdown();
+        }
+        renderPlayer();
+        return;
+      }
+
+      if (room.status === "BIDDING" && pointerHeld && localEligibleRound === round) {
+        const elapsedTenths = Math.max(1, Math.floor((serverNow() - num(room.biddingStartAt)) / 100));
+        const limited = Math.min(elapsedTenths, myData.timeLeftTenths);
+        $("txt-current-bid").textContent = secondsText(limited);
+        if (elapsedTenths >= myData.timeLeftTenths) {
+          submitBid();
+        }
+      }
+    }, 50);
+  }
+
+  function stopBidUiTimer() {
+    if (bidUiTimer) {
+      clearInterval(bidUiTimer);
+      bidUiTimer = null;
+    }
+  }
+
+  async function markReady(round) {
+    if (!myCode || !myData || myData.timeLeftTenths <= 0) return;
+    try {
+      await update(ref(db, `players/${myCode}`), {
+        readyRound: round,
+        lastSeen: serverNow()
+      });
+    } catch (error) {
+      showError("버튼 준비 상태를 저장하지 못했습니다.", error);
+    }
+  }
+
+  async function clearReady(round) {
+    if (!myCode || !myData) return;
+    try {
+      const latest = await get(ref(db, `players/${myCode}/readyRound`));
+      if (Number(latest.val()) === round) {
+        await set(ref(db, `players/${myCode}/readyRound`), 0);
+      }
+    } catch (error) {
+      showError("버튼 준비 상태를 취소하지 못했습니다.", error);
+    }
+  }
+
+  async function submitBid(fixedBidTenths = null, fixedRound = null, allowCountdownBoundary = false) {
+    if (submissionInProgress || !pointerHeld || !currentRoom || !myData) return;
+    const room = currentRoom;
+    const round = fixedRound ?? Math.round(num(room.currentRound, 1));
+    const normalBidding = room.status === "BIDDING" && localEligibleRound === round;
+    const boundaryRelease = allowCountdownBoundary
+      && room.status === "COUNTDOWN"
+      && serverNow() >= num(room.biddingStartAt)
+      && myData.readyRound === round;
+
+    if (!normalBidding && !boundaryRelease) return;
+
+    const elapsedTenths = fixedBidTenths ?? Math.max(1, Math.floor((serverNow() - num(room.biddingStartAt)) / 100));
+    const bidTenths = Math.min(Math.max(1, elapsedTenths), myData.timeLeftTenths);
+    if (bidTenths <= 0) return;
+
+    submissionInProgress = true;
+    stopBidUiTimer();
+    try {
+      const result = await runTransaction(ref(db, `players/${myCode}`), (raw) => {
+        if (!raw) return;
+        const p = normalizePlayer(raw);
+        if (p.submittedRound === round) return raw;
+        if (p.timeLeftTenths <= 0) return;
+        if (p.readyRound !== round && p.startedRound !== round) return;
+        raw.currentBidTenths = Math.min(bidTenths, p.timeLeftTenths);
+        raw.submittedRound = round;
+        raw.readyRound = 0;
+        raw.startedRound = round;
+        raw.lastSeen = serverNow();
+        return raw;
+      }, { applyLocally: false });
+
+      if (!result.committed) throw new Error("입찰이 반영되지 않았습니다.");
+      if (boundaryRelease) maybeAdvanceCountdown();
+    } catch (error) {
+      submissionInProgress = false;
+      showError("입찰 제출에 실패했습니다. 연결을 확인한 뒤 다시 시도하세요.", error);
+      startBidUiTimer();
+      return;
+    }
+
+    pointerHeld = false;
+    activePointerId = null;
+    localEligibleRound = 0;
+    submissionInProgress = false;
+    $("bidBtn").classList.remove("holding");
+  }
+
+  const bidBtn = $("bidBtn");
+
+  async function handlePressStart(event) {
+    if (!currentRoom || !myData || pointerHeld || submissionInProgress) return;
+    const round = Math.round(num(currentRoom.currentRound, 1));
+    if (myData.timeLeftTenths <= 0) return;
+
+    if (currentRoom.status !== "COUNTDOWN") {
+      if (currentRoom.status === "BIDDING") {
+        $("player-msg").textContent = "경매 시작 전에 버튼을 누르고 있어야 참여할 수 있습니다.";
+      }
+      return;
+    }
+
+    if (event && event.cancelable) event.preventDefault();
+    pointerHeld = true;
+    activePointerId = event && event.pointerId != null ? event.pointerId : "legacy";
+    if (event && event.pointerId != null && bidBtn.setPointerCapture) {
+      try { bidBtn.setPointerCapture(event.pointerId); } catch (ignore) {}
+    }
+    bidBtn.classList.add("holding");
+    await markReady(round);
+    renderPlayer();
+  }
+
+  async function handlePointerRelease(event) {
+    if (!pointerHeld) return;
+    event?.preventDefault?.();
+    const room = currentRoom;
+    const round = Math.round(num(room?.currentRound, 1));
+    const releasedAt = serverNow();
+    const capturedPointerId = activePointerId;
+    activePointerId = null;
+
+    if (capturedPointerId !== null && capturedPointerId !== "legacy" && bidBtn.releasePointerCapture) {
+      try { bidBtn.releasePointerCapture(capturedPointerId); } catch (ignore) { /* 무시 */ }
+    }
+
+    if (room?.status === "BIDDING" && localEligibleRound === round) {
+      const fixedBid = Math.max(1, Math.floor((releasedAt - num(room.biddingStartAt)) / 100));
+      await submitBid(fixedBid, round, false);
+      return;
+    }
+
+    // 0초가 되는 바로 그 순간 손을 떼면 방 상태가 아직 COUNTDOWN일 수 있다.
+    // 이 경우에도 실제 손을 뗀 시각을 입찰값으로 보존한다.
+    if (room?.status === "COUNTDOWN"
+        && releasedAt >= num(room.biddingStartAt)
+        && myData?.readyRound === round) {
+      localEligibleRound = round;
+      const fixedBid = Math.max(1, Math.floor((releasedAt - num(room.biddingStartAt)) / 100));
+      await submitBid(fixedBid, round, true);
+      return;
+    }
+
+    pointerHeld = false;
+    bidBtn.classList.remove("holding");
+    stopBidUiTimer();
+    if (room?.status === "COUNTDOWN") {
+      await clearReady(round);
+      renderPlayer();
+    }
+  }
+
+  if (window.PointerEvent) {
+    bidBtn.addEventListener("pointerdown", handlePressStart, { passive:false });
+    bidBtn.addEventListener("pointerup", handlePointerRelease, { passive:false });
+    bidBtn.addEventListener("pointercancel", handlePointerRelease, { passive:false });
+  } else {
+    // 일부 인앱 WebView용 터치·마우스 대체 입력
+    bidBtn.addEventListener("touchstart", handlePressStart, { passive:false });
+    bidBtn.addEventListener("touchend", handlePointerRelease, { passive:false });
+    bidBtn.addEventListener("touchcancel", handlePointerRelease, { passive:false });
+    bidBtn.addEventListener("mousedown", handlePressStart);
+    window.addEventListener("mouseup", handlePointerRelease);
+  }
+  bidBtn.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+
+  window.addEventListener("blur", () => {
+    if (pointerHeld) handlePointerRelease();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && pointerHeld) handlePointerRelease();
+  });
+
+  $("btn-leave-player").addEventListener("click", () => {
+    if (pointerHeld) handlePointerRelease();
+    localStorage.removeItem("auction_user_code");
+    myCode = null;
+    location.href = location.pathname + location.search.replace(/([?&])code=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  });
+
+  // 진행자 화면의 카운트다운 숫자와 플레이어 입찰 표시를 계속 갱신
+  setInterval(() => {
+    if (currentRoom?.status === "COUNTDOWN") {
+      maybeAdvanceCountdown();
+      if (currentView === "host") renderHost();
+      if (currentView === "player") renderPlayer();
+    }
+  }, 200);
+
+})().catch(function (error) {
+  console.error("게임 초기화 실패", error);
+  var box = document.getElementById("global-error");
+  if (box) {
+    box.textContent = "게임을 시작하지 못했습니다: " + (error && error.message ? error.message : String(error));
+    box.classList.remove("hidden");
+  }
+});
+</script>
+</body>
+</html>
